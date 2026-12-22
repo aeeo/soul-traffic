@@ -4,11 +4,17 @@
 
 **macOS 14+** · [AGPL-3.0-only](LICENSE) · [灵魂软件工厂](https://soul.wamodel.com/)
 
-[从源码构建](#从源码构建) · [在线体验](https://soul.wamodel.com/#traffic) · [提交需求](mailto:hearhear@foxmail.com)
+[下载预览版](https://github.com/aeeo/soul-traffic/releases/latest) · [从源码构建](#从源码构建) · [在线体验](https://soul.wamodel.com/#traffic) · [提交需求](mailto:hearhear@foxmail.com)
 
 [![SoulTraffic 网页交互演示（示例数据）](docs/demo.gif)](https://soul.wamodel.com/#traffic)
 
 *动图取自网页演示，使用示例数据。点击图片可以亲自试用。*
+
+## 安装
+
+到 [Releases](https://github.com/aeeo/soul-traffic/releases/latest) 下载 `SoulTraffic-<版本>.zip` 或 `.dmg`（arm64 + x86_64），解压或打开后把应用拖进「应用程序」。
+
+预览包是 ad-hoc 签名、未公证的：首次打开会被 Gatekeeper 拦下，需要到「系统设置 → 隐私与安全性」点「仍要打开」，或在 Finder 里右键 App →「打开」→「仍要打开」。升级后可能需要重新授权。
 
 ## 从源码构建
 
@@ -22,7 +28,7 @@ bash scripts/build-app.sh
 open build/SoulTraffic.app
 ```
 
-构建脚本会在本机签名。找不到本地签名身份时使用 ad-hoc 签名，重新构建后可能需要重新授权。当前提供源码，不含公证安装包。
+构建脚本会在本机签名。找不到本地签名身份时使用 ad-hoc 签名，重新构建后可能需要重新授权。
 
 ## 从实时速度看到当天用量
 
