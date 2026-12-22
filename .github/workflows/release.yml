@@ -1,0 +1,106 @@
+name: Release
+
+# 推 v* 标签即发布未公证的 macOS 预览：构建、校验并上传 zip / dmg / SHA256SUMS。
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '已存在的 tag，例如 v0.1.0'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ github.event.inputs.tag || github.ref_name }}
+    permissions:
+      contents: read
+
+  release:
+    needs: test
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+          fetch-depth: 0
+
+      - name: Validate tag and version
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            v[0-9]*) ;;
+            *) echo "tag 必须以 v 开头：$TAG" >&2; exit 1 ;;
+          esac
+          VERSION="${TAG#v}"
+          SOURCE_VERSION="$(sed -n 's/.*static let version = "\(.*\)".*/\1/p' Sources/SoulTrafficCore/Version.swift | head -1)"
+          test "$VERSION" = "$SOURCE_VERSION" \
+            || { echo "tag $TAG 与 Version.swift 版本 $SOURCE_VERSION 不一致" >&2; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Build and package
+        run: EXPECTED_VERSION="$VERSION" bash scripts/package.sh
+
+      - name: Release notes
+        run: |
+          set -euo pipefail
+          cat > build/release-notes.md <<NOTES
+          ## SoulTraffic ${VERSION}
+
+          macOS 14+ 通用二进制（arm64 + x86_64）预览，**ad-hoc 签名、未公证**。
+
+          首次打开会被 Gatekeeper 拦下：到「系统设置 → 隐私与安全性」点「仍要打开」，或在 Finder 里右键 App →「打开」→「仍要打开」。
+
+          安装：解压 .zip，或打开 .dmg 后把 SoulTraffic 拖进「应用程序」。
+          使用与权限说明见仓库 README：https://github.com/${GITHUB_REPOSITORY}
+
+          ### 校验
+
+          shasum -a 256 -c SHA256SUMS --ignore-missing
+
+          ### 源码与许可
+
+          源码（本 tag）：https://github.com/${GITHUB_REPOSITORY}/tree/${TAG}
+          许可：AGPL-3.0-only
+          NOTES
+
+      - name: Publish release
+        run: |
+          set -euo pipefail
+          FILES=(
+            "dist/SoulTraffic-${VERSION}.zip"
+            "dist/SoulTraffic-${VERSION}.dmg"
+            "dist/SHA256SUMS"
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+          else
+            gh release create "$TAG" "${FILES[@]}" \
+              --title "SoulTraffic ${VERSION}" \
+              --notes-file build/release-notes.md \
+              --verify-tag
+          fi
+          gh release edit "$TAG" \
+            --title "SoulTraffic ${VERSION}" \
+            --notes-file build/release-notes.md
+          gh release view "$TAG" --json url,assets --jq '.url, (.assets[].name)'
