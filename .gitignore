@@ -1,0 +1,11 @@
+.DS_Store
+.build/
+build/
+.swiftpm/
+target/
+node_modules/
+.gradle/
+local.properties
+*.jks
+*.keystore
+.env*
