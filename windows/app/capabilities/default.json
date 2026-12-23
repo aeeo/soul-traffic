@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "SoulTraffic 面板与浮窗",
+  "windows": ["panel", "float"],
+  "permissions": ["core:default"]
+}

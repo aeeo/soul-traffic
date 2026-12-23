@@ -1,0 +1,4 @@
+# Windows 三个可执行文件都静态链接 C 运行库，避免在干净机器上缺少 VCRUNTIME140.dll。
+# 该配置对从仓库内任意目录运行 cargo 生效（CI、package-windows.mjs 与本地 cargo test 一致）。
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

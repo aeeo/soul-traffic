@@ -1,6 +1,7 @@
 name: Release
 
-# 推 v* 标签即发布未公证的 macOS 预览：构建、校验并上传 zip / dmg / SHA256SUMS。
+# 推 v* 标签即发布未公证的预览：macOS zip / dmg / SHA256SUMS 与 Windows x64 便携 zip /
+# SHA256SUMS-windows-x64。macOS 由 release job 创建/更新 release，Windows job 只上传文件。
 on:
   push:
     tags: ['v*']
@@ -67,11 +68,37 @@ jobs:
           cat > build/release-notes.md <<NOTES
           ## SoulTraffic ${VERSION}
 
+          ### macOS 14+
+
           macOS 14+ 通用二进制（arm64 + x86_64）预览，**ad-hoc 签名、未公证**。
 
           首次打开会被 Gatekeeper 拦下：到「系统设置 → 隐私与安全性」点「仍要打开」，或在 Finder 里右键 App →「打开」→「仍要打开」。
 
           安装：解压 .zip，或打开 .dmg 后把 SoulTraffic 拖进「应用程序」。
+
+          ### Windows x64（预览，未签名）
+
+          Windows 10 1903+ / Windows 11 x64 便携包：\`SoulTraffic-${VERSION}-windows-x64.zip\`（文件名见 Release 资源）。**未签名、未公证、仅 x64**；首次运行可能被 SmartScreen 提示，点「更多信息 → 仍要运行」。没有 MSI、自动更新或 ARM64。
+
+          **前置：Microsoft Edge WebView2 Runtime。** Windows 11 自带；Windows 10 通常已随 Edge 安装，但包内不附带。若缺少 WebView2 Runtime，\`SoulTraffic.exe\` 无法启动，请先从 Microsoft 官网安装 WebView2 Runtime。
+
+          解压后运行 \`SoulTraffic.exe\`（托盘常驻 + 小浮窗；左键托盘打开面板）。各应用的实时流量排行需要安装一次流量服务（以 LocalService 运行，会弹一次 UAC 管理员确认，应用本身不提权）：
+
+          \`\`\`powershell
+          .\\soul-traffic-cli.exe service install      # 安装/更新并启动服务（一次 UAC）
+          .\\soul-traffic-cli.exe service status       # 查看状态（无需管理员）
+          .\\soul-traffic-cli.exe service uninstall    # 卸载（一次 UAC；保留历史数据库）
+          \`\`\`
+
+          也可以在面板「设置 → Windows 流量服务」里操作。没有安装服务时整机速度与历史仍正常，应用排行显示「无法读取应用流量」。Windows 版本本轮只做 M1（托盘、浮窗、小面板、SQLite 历史、CLI、服务安装/卸载），不含完整主窗口、额度、预测、导出与 MCP。
+
+          校验（PowerShell）：
+
+          \`\`\`powershell
+          (Get-FileHash .\\SoulTraffic-${VERSION}-windows-x64.zip -Algorithm SHA256).Hash
+          Get-Content .\\SHA256SUMS-windows-x64
+          \`\`\`
+
           使用与权限说明见仓库 README：https://github.com/${GITHUB_REPOSITORY}
 
           ### 校验
@@ -104,3 +131,60 @@ jobs:
             --title "SoulTraffic ${VERSION}" \
             --notes-file build/release-notes.md
           gh release view "$TAG" --json url,assets --jq '.url, (.assets[].name)'
+
+  windows:
+    needs: [test, release]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+          fetch-depth: 0
+
+      - name: Validate tag and version
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v[0-9]') { throw "tag 必须以 v 开头：$($env:TAG)" }
+          $version = $env:TAG.Substring(1)
+          $source = Get-Content -Raw Sources/SoulTrafficCore/Version.swift
+          if ($source -notmatch 'static let version = "([^"]+)"') { throw "未能从 Version.swift 读出版本号" }
+          $sourceVersion = $Matches[1]
+          if ($version -ne $sourceVersion) { throw "tag $($env:TAG) 与 Version.swift 版本 $sourceVersion 不一致" }
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # 固定到 windows/Cargo.toml 的 MSRV，避免 stable 掩盖最低版本不兼容。
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.92.0
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'windows -> target'
+
+      - name: Build and package (Windows x64)
+        env:
+          EXPECTED_VERSION: ${{ env.VERSION }}
+        run: node scripts/package-windows.mjs
+
+      - name: Upload Windows artifacts to release
+        shell: pwsh
+        run: |
+          $files = @(
+            "dist/SoulTraffic-$env:VERSION-windows-x64.zip",
+            "dist/SHA256SUMS-windows-x64"
+          )
+          foreach ($file in $files) {
+            if (-not (Test-Path $file)) { throw "缺少发布产物：$file" }
+          }
+          gh release upload $env:TAG @files --clobber
+          gh release view $env:TAG --json url,assets --jq '.url, (.assets[].name)'

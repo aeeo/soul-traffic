@@ -1,0 +1,2 @@
+# Tauri 在 cargo build 时生成的 capability schema
+app/gen/

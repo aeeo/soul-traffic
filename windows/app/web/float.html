@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SoulTrafficFloat</title>
+    <link rel="stylesheet" href="float.css" />
+  </head>
+  <body>
+    <div class="float" id="float-drag" title="拖动浮窗">
+      <button class="close" id="float-close" aria-label="关闭浮窗" title="关闭浮窗">×</button>
+      <div class="frow">
+        <span class="flabel down"><span class="arrow">↓</span> 下载</span>
+        <span class="fvalue"><b id="f-down">0</b><i id="f-down-unit">B/s</i></span>
+      </div>
+      <div class="frow">
+        <span class="flabel up"><span class="arrow">↑</span> 上传</span>
+        <span class="fvalue"><b id="f-up">0</b><i id="f-up-unit">B/s</i></span>
+      </div>
+      <span class="demo-tag" id="demo-tag" hidden>演示</span>
+    </div>
+    <script src="float.js"></script>
+  </body>
+</html>

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>灵魂流量</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <div class="panel">
+      <header class="head" id="drag-header" title="拖动窗口">
+        <div class="brand">
+          <span class="brand-mark">流</span>
+          <span>灵魂流量</span>
+        </div>
+        <div class="head-actions">
+          <button class="icon-btn" id="btn-settings" title="设置" aria-label="设置">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="3.2" />
+              <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+            </svg>
+          </button>
+          <button class="icon-btn" id="btn-hide" title="收起" aria-label="收起">
+            <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <section class="hero" aria-label="当前速度">
+        <div class="speed-block">
+          <div class="speed-label down"><span class="arrow">↓</span> 下载</div>
+          <div class="speed-value">
+            <span id="down-value">0</span><span class="speed-unit" id="down-unit">B/s</span>
+          </div>
+        </div>
+        <div class="speed-block">
+          <div class="speed-label up"><span class="arrow">↑</span> 上传</div>
+          <div class="speed-value">
+            <span id="up-value">0</span><span class="speed-unit" id="up-unit">B/s</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="chart-card">
+        <div class="chart-head">
+          <span class="title" id="chart-title">近 60 秒</span>
+          <span class="legend"><i class="dot down"></i>下载 <i class="dot up"></i>上传</span>
+        </div>
+        <div id="chart" class="chart"></div>
+        <div class="chart-labels" id="chart-labels">
+          <span>-60 秒</span><span>-30 秒</span><span>现在</span>
+        </div>
+      </section>
+
+      <nav class="tabs" role="tablist" aria-label="列表范围">
+        <button class="tab active" data-mode="live" role="tab" aria-selected="true">实时</button>
+        <button class="tab" data-mode="today" role="tab" aria-selected="false">今日</button>
+      </nav>
+
+      <section class="list-head">
+        <span id="list-title">应用 · 前 10</span>
+        <div class="sort">
+          <button class="sort-btn active" data-sort="down">下载<span class="caret"> ▾</span></button>
+          <button class="sort-btn" data-sort="up">上传</button>
+        </div>
+      </section>
+
+      <section id="list" class="list" aria-live="polite"></section>
+
+      <footer class="foot">
+        <span id="footer-status" class="status">正在启动…</span>
+        <button id="service-chip" class="chip" title="服务状态与设置"><i class="dot"></i><span>服务</span></button>
+      </footer>
+
+      <div id="toast" class="toast" hidden></div>
+
+      <section id="settings" class="settings" hidden aria-label="设置">
+        <header class="settings-head">
+          <button class="icon-btn" id="btn-back" title="返回" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg>
+          </button>
+          <div class="settings-title">设置</div>
+          <div style="width: 28px"></div>
+        </header>
+        <div class="settings-body">
+          <div class="group">
+            <div class="row-label">速度单位</div>
+            <div class="segmented" id="unit-seg">
+              <button data-unit="bytes">MB/s</button>
+              <button data-unit="bits">Mbps</button>
+            </div>
+            <p class="hint">托盘、浮窗和面板里的实时速度都用这个单位；流量累计始终按字节大小显示。</p>
+          </div>
+
+          <div class="group">
+            <div class="setting-row">
+              <div>
+                <div class="row-label">开机自启</div>
+                <p class="hint" id="autostart-hint">登录 Windows 后自动在托盘运行</p>
+              </div>
+              <button class="switch" id="autostart-sw" role="switch" aria-checked="false" aria-label="开机自启">
+                <span></span>
+              </button>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="row-label">显示小浮窗</div>
+                <p class="hint">置顶、不抢焦点的小浮窗，显示上下行两行速度；也可以从托盘菜单重新打开</p>
+              </div>
+              <button class="switch" id="float-sw" role="switch" aria-checked="true" aria-label="显示小浮窗">
+                <span></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="group">
+            <div class="row-label">Windows 流量服务</div>
+            <p class="hint" id="service-status-text">正在读取服务状态…</p>
+            <p class="hint" id="service-detail"></p>
+            <div class="actions" id="service-actions">
+              <button class="btn primary" id="btn-install">安装服务</button>
+              <button class="btn" id="btn-start" hidden>启动服务</button>
+              <button class="btn danger" id="btn-uninstall" hidden>卸载服务</button>
+            </div>
+            <p class="hint warn" id="service-note"></p>
+            <p class="message" id="service-message" hidden></p>
+            <p class="hint">
+              安装、卸载或启动服务会弹出一次 UAC 管理员确认；应用本身不提权。服务以 LocalService 运行，只统计每个进程收发的字节数，不读取传输内容，也不联网。
+            </p>
+          </div>
+
+          <div class="group">
+            <button class="btn wide" id="btn-quit">退出灵魂流量</button>
+          </div>
+          <p class="hint version" id="version-text"></p>
+        </div>
+      </section>
+    </div>
+    <script src="panel.js"></script>
+  </body>
+</html>

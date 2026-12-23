@@ -1,0 +1,15 @@
+[package]
+name = "soul-traffic-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "soul-traffic Windows CLI"
+
+[[bin]]
+name = "soul-traffic-cli"
+path = "src/main.rs"
+
+[dependencies]
+soul-traffic-core.workspace = true
+serde_json.workspace = true

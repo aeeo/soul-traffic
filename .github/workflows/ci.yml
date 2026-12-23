@@ -41,3 +41,41 @@ jobs:
 
       - name: Verify bundle
         run: codesign --verify --strict --verbose=2 build/SoulTraffic.app
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # 固定到 windows/Cargo.toml 的 MSRV，避免 stable 掩盖最低版本不兼容。
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.92.0
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'windows -> target'
+
+      # 三个 exe 静态链接 CRT：配置来自仓库根 .cargo/config.toml；
+      # package-windows.mjs 调用 cargo 时也显式追加同一 rustflag。
+      - name: Rust tests (Windows)
+        run: cargo test --locked --manifest-path windows/Cargo.toml
+
+      - name: Package Windows x64
+        run: node scripts/package-windows.mjs
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: soul-traffic-windows-x64
+          path: |
+            dist/SoulTraffic-*-windows-x64.zip
+            dist/SHA256SUMS-windows-x64
+          if-no-files-found: error
