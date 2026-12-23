@@ -981,6 +981,7 @@ pub fn registry_version() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::windows::io::AsRawHandle;
 
     #[test]
     fn service_dacl_only_grants_status_and_start_to_users() {
@@ -1094,9 +1095,19 @@ mod tests {
 
     #[test]
     fn helper_result_file_secure_roundtrip_and_caller_hold() {
-        let sid = current_user_sid().expect("当前用户 SID");
         let mut file = HelperResultFile::create().expect("应能创建临时结果文件");
         let path = file.path().to_path_buf();
+        // GitHub 的 Windows runner 默认提权，文件属主会是 BUILTIN\Administrators，
+        // 不一定是 current_user_sid()。产品里的 GUI/CLI 应始终以普通用户启动；
+        // 这个低层往返测试只验证 helper 接受调用方结果文件的实际属主。
+        let sid = {
+            let handle = file
+                .file
+                .as_ref()
+                .expect("结果文件句柄")
+                .as_raw_handle();
+            file_owner_sid(HANDLE(handle as _)).expect("读取结果文件属主")
+        };
         assert!(path.is_file(), "调用方先创建空结果文件");
         assert_eq!(file.read(), None, "helper 未写入时按缺失处理");
 

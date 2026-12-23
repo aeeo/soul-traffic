@@ -183,14 +183,18 @@ swift run soul-traffic selftest --json
 
 ## Windows 服务验收（需要管理员）
 
-本仓库的 Windows 支持在非管理员环境下做过 `cargo test`、`cargo build --release`、CLI 自检/状态、无服务时 `live` 退出码 2、`--demo` 界面启动与打包 zip 的检查；服务安装与真实 ETW 采集需要管理员权限，请在确认可以安装服务的 Windows 机器上运行：
+维护者已在 2026-12-23 的 Windows 11 x64 上完成真实 UAC 验收：从普通用户启动 `soul-traffic-cli.exe service install` 并确认一次 UAC 后，`SoulTrafficService` 运行、`pipeOk=true`、`etwOk=true`；真实下载期间 `live --json` 返回 `appSamplingOK=true`（本机系统代理接管下载，ETW 把字节归到 `verge-mihomo.exe`，约 8.76 MB；直连归因本轮未单独实测）；非 demo GUI 显示「服务运行中」与真实应用排行；`service uninstall` 再确认一次 UAC 后 SCM 服务、`C:\Program Files\SoulTraffic`、`HKLM\SOFTWARE\SoulTraffic` 均清理且无残留进程。GUI 与 live 采样使用临时 `SOUL_TRAFFIC_HOME`；默认路径的 `status` 查询打开过（并可能创建了）`%LOCALAPPDATA%\SoulTraffic\data.sqlite`，卸载不删除历史数据库。多用户真实卸载、以管理员身份启动 CLI/GUI、UAC 取消与真实符号链接仍未在真机覆盖。
+
+下方脚本可用于可重复的管理员核对；默认执行需要管理员会话（`-PlanOnly` 不需要），并且要在能找到 `curl.exe` 的机器上运行：
 
 ```powershell
 # 在“以管理员身份运行”的 PowerShell 中
 powershell -ExecutionPolicy Bypass -File .\scripts\verify-windows-elevated.ps1
 ```
 
-脚本会安装服务、查看 `sc query/qc/sdshow SoulTrafficService`，并断言服务账户为 `LocalService`、服务 DACL 包含 SYSTEM/管理员/允许用户 SID、`C:\Program Files\SoulTraffic\` 与注册表状态；用 `soul-traffic-cli status --json` 读取管道 hello 并确认 `etwOk`；用 `curl.exe` 做一段限速、限时的较长下载（默认 `--limit-rate 512k --max-time 12`，`live --seconds 20` 覆盖下载窗口），断言 curl 进程的 `bytesDown` 与下载文件大小在 60–140% 内。缺少 `curl.exe`、下载失败、`live` 非 0、找不到 curl 进程或 ETW 字节对照未通过都会记为失败（不会跳过仍显示 ALL CHECKS PASSED）。最后卸载并检查服务、程序目录、ETW 会话已清理且历史数据库保留。加 `-PlanOnly` 只打印步骤，不做修改；加 `-KeepService` 可在测试后保留服务。也可以手动执行 `.\soul-traffic-cli.exe service install` 走一次 UAC 路径。
+脚本会安装服务、查看 `sc query/qc/sdshow SoulTrafficService`，并断言服务账户为 `LocalService`、服务 DACL 包含 SYSTEM/管理员/允许用户 SID、`C:\Program Files\SoulTraffic\` 与注册表状态；用 `soul-traffic-cli status --json` 读取管道 hello 并确认 `etwOk`；用 `curl.exe` 做一段限速、限时的较长下载（默认 `--limit-rate 512k --max-time 12`，`live --seconds 20` 覆盖下载窗口），断言 curl 进程的 `bytesDown` 与下载文件大小在 60–140% 内。缺少 `curl.exe`、下载失败、`live` 非 0、找不到 curl 进程或 ETW 字节对照未通过都会记为失败（不会跳过仍显示 ALL CHECKS PASSED）。最后卸载并检查服务、程序目录、ETW 会话已清理且历史数据库保留。加 `-PlanOnly` 只打印步骤，不做修改；加 `-KeepService` 可在测试后保留服务。也可以从普通用户终端手动执行 `.\soul-traffic-cli.exe service install`，由 CLI 触发一次 UAC。
+
+脚本针对 `curl.exe` 的字节断言不适用于系统代理接管下载的环境（这时应看代理进程）；`--max-time 12` 也只是在限速下载中途取一段，不是完整文件校验。以管理员身份直接启动 CLI/GUI 时，helper 写回的结果文件属主会是 `BUILTIN\Administrators`，属主校验会拒绝写入并回退到退出码文案（服务操作仍会执行）；请以普通用户启动，由 GUI/CLI 自己触发一次 UAC。
 
 ## 已知限制
 
@@ -205,7 +209,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\verify-windows-elevated.ps1
 - 应用级累计计数从服务第一次看见进程开始；应用首次看到进程只建基线（采样开始后新启动的进程首次整段计入一次），服务重启后重建基线。进程在两次采样之间退出、空闲采样间隔内退出的进程可能漏掉最后一段。
 - 回环流量不计入应用统计；短命进程（如 `curl`）可能只被部分记到。
 - 历史小时桶按 UTC 整点对齐，半小时时区「今日」会差半小时；「今日」把内存未落库增量并入数据库读数；写库失败时整批保留重试并显示「历史无法保存」。
-- 服务安装与 ETW 真机验收目前由维护者在管理员权限下执行（见上一节），本仓库当前提交没有在本机管理员会话里跑通这两项的记录。
+- 系统代理（如 `verge-mihomo.exe`）接管下载时，ETW 会把字节归到代理进程，而不是实际下载的应用；直连时按进程归因是设计预期，本轮未单独实测。
+- 以管理员身份直接启动 GUI/CLI 时，结果文件属主校验会拒绝 helper 回传并退回退出码文案（安装/卸载仍执行，多用户卸载提示可能不准确）；从普通用户启动时由 GUI/CLI 触发一次 UAC，属正常路径。
+- 多用户真实卸载、以管理员身份启动 GUI/CLI、UAC 取消和真实符号链接攻击尚未在真机验收；多用户卸载与结果文件校验有单测，UAC 取消没有单测，符号链接只有合成校验。
 - 未签名、仅 x64，Windows 10 1903+ / Windows 11；不支持 ARM64。
 - 不随包附带 WebView2 Runtime：Windows 11 通常自带；Windows 10 若缺少则 `SoulTraffic.exe` 无法启动，需先从 Microsoft 官网安装 WebView2 Runtime。
 
