@@ -15,6 +15,7 @@
   --ok: #0f7b0f;
   --warn: #9d5d00;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --track-bg: rgba(0, 0, 0, .06);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -34,6 +35,7 @@
     --ok: #6ccb6c;
     --warn: #fce100;
     --shadow: none;
+    --track-bg: rgba(255, 255, 255, .08);
   }
 }
 
@@ -128,7 +130,7 @@ button:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 5px;
+  border-radius: 8px;
   color: var(--muted);
 }
 
@@ -363,7 +365,7 @@ button:focus-visible {
   height: 26px;
   flex: none;
   padding: 0 4px;
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 .row:hover {
@@ -373,7 +375,7 @@ button:focus-visible {
 .app-icon {
   width: 18px;
   height: 18px;
-  border-radius: 4px;
+  border-radius: 8px;
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -405,11 +407,22 @@ button:focus-visible {
   color: var(--muted);
 }
 
+.row::before {
+  content: "";
+  position: absolute;
+  left: 30px;
+  right: 4px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--track-bg);
+  pointer-events: none;
+}
 .row .bar {
   position: absolute;
   left: 30px;
   right: 4px;
-  bottom: 1px;
+  bottom: 0;
   height: 2px;
   border-radius: 999px;
   background: var(--accent);
@@ -503,7 +516,7 @@ button:focus-visible {
   bottom: 40px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 8px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
   padding: 8px 10px;
   font-size: 12px;
@@ -597,14 +610,14 @@ button:focus-visible {
 .segmented {
   display: inline-flex;
   padding: 2px;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface-2);
   align-self: flex-start;
 }
 
 .segmented button {
   padding: 4px 14px;
-  border-radius: 4px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
@@ -675,7 +688,7 @@ button:focus-visible {
 
 .btn {
   padding: 5px 12px;
-  border-radius: 4px;
+  border-radius: 8px;
   border: 1px solid var(--line);
   background: var(--surface);
   font-size: 12px;
