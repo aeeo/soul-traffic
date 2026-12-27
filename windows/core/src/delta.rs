@@ -179,13 +179,8 @@ pub fn portable_path(path: &str) -> String {
     }
     // 情况 2：`\Device\HarddiskVolumeN\Users\<name>\rest`（服务若没能转成盘符路径）。
     if let Some(idx) = find_users_segment(stripped) {
-        let _ = idx;
-        // 找到 `\Users\` 前面的设备前缀并替换为 `~`。
-        if let Some(users) = stripped.find("\\Users\\") {
-            let tail = &stripped[users + 1..]; // "Users\<name>\rest"
-            if let Some(converted) = replace_user_segment(tail) {
-                return format!("~\\{converted}");
-            }
+        if let Some(converted) = replace_user_segment(&stripped[idx + 1..]) {
+            return format!("~\\{converted}");
         }
     }
     stripped.to_string()
@@ -403,6 +398,8 @@ mod tests {
         assert_eq!(portable_path(r"C:\Program Files\App\app.exe"), r"C:\Program Files\App\app.exe");
         assert_eq!(portable_path(r"\\?\C:\Users\alice\x.exe"), r"~\x.exe");
         assert_eq!(portable_path(r"\Device\HarddiskVolume3\Users\alice\x.exe"), r"~\x.exe");
+        assert_eq!(portable_path(r"\Device\HarddiskVolume3\USERS\alice\x.exe"), r"~\x.exe");
+        assert_eq!(portable_path(r"\Device\HarddiskVolume3\uSeRs\小王\x.exe"), r"~\x.exe");
         assert_eq!(portable_path("C:/Users/alice/x.exe"), r"~\x.exe");
         assert!(!portable_path(r"C:\Users\alice\x.exe").contains("alice"));
         // 名字里带 Users 但不是用户目录的路径不被误改
